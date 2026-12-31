@@ -116,6 +116,23 @@ button:active{transform:scale(.93)}
 .boom{position:fixed;z-index:11;pointer-events:none;font-size:30px;animation:boom 1.4s forwards}
 @keyframes boom{to{translate:var(--x) var(--y);opacity:0;scale:1.8}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+#hint{font-size:14px;max-width:320px}
+.polar.lock{touch-action:manipulation;user-select:none;-webkit-user-select:none;animation:eject 1s,glow 1s 1s infinite alternate}
+@keyframes glow{to{filter:drop-shadow(0 0 14px #fff2a8)}}
+.lock .back{align-content:center;gap:8px;padding:12px}
+.lock .back b{font:44px Itim;color:#d61b40}
+.lock .back u{display:block;width:120px;height:12px;border-radius:9px;background:#fff;overflow:hidden;text-decoration:none}
+.lock .back i{display:block;height:100%;width:0;background:#d61b40}
+#love{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;background:#14071fee;overflow:hidden;animation:flash 1.2s}
+@keyframes flash{0%{background:#fff}}
+#love::before{content:"";position:absolute;width:250vmax;height:250vmax;left:calc(50% - 125vmax);top:calc(50% - 125vmax);background:repeating-conic-gradient(#ffd97a44 0 7deg,transparent 7deg 20deg);animation:turn 18s linear infinite}
+@keyframes turn{to{rotate:360deg}}
+#love h1{position:relative;font-size:clamp(38px,12vw,70px);color:#fff;text-shadow:0 0 12px #ff6fa5,0 0 36px #ff6fa5;animation:appear 5s 1s both}
+@keyframes appear{from{opacity:0;filter:blur(14px);scale:.7}40%{opacity:.25}}
+#love button{position:relative;animation:fade 1s 6s both}
+#love{justify-content:safe center;overflow:auto;padding:70px 20px 30px;gap:18px}
+#love p{position:relative;max-width:360px;line-height:1.9}
+#love h2{position:relative}
 </style>
 </head>
 <body>
@@ -164,6 +181,7 @@ button:active{transform:scale(.93)}
   <button id="cam" aria-label="ถ่ายรูป">📸</button>
   <h2 id="smile">ยิ้มหน่อย!</h2>
   <div id="photos"></div>
+  <p id="hint" hidden>กดที่รูปเพื่อดูข้อความข้างหลังได้น้า มีเซอร์ไพรส์ซ่อนอยู่ ✨ (รูปสุดท้ายเปิดยากหน่อยนะ)</p>
   <button id="toEnd" hidden>อ่านจดหมายจากเค้า</button>
 </section>
 
@@ -370,9 +388,53 @@ $("cam").onclick=()=>{
   const card=el("div","",$("photos"),"polar"), inner=el("div","",card);
   const front=el("div","",inner,"face"), img=el("img","",front); img.src=p.img; img.alt=p.cap; el("div",p.cap,front);
   el("div",p.secret,inner,"face back");
-  card.onclick=()=>card.classList.toggle("flip"); card.scrollIntoView({behavior:"smooth"});
-  if(shot===PHOTOS.length){ $("smile").textContent="แตะรูป ดูข้อความลับหลังรูปน้า"; $("toEnd").hidden=false; }
+  if(shot===PHOTOS.length) lockCard(card,p.secret); else card.onclick=()=>card.classList.toggle("flip");
+  card.scrollIntoView({behavior:"smooth"});
+  if(shot===PHOTOS.length){ $("smile").textContent="แตะรูป ดูข้อความลับหลังรูปน้า"; $("toEnd").hidden=false; $("hint").hidden=false; }
 };
+
+/* การ์ดใบสุดท้าย: ต้องกดรัวๆ */
+const DECAY = 1.5; /* เลขลดต่อวินาที ยิ่งมากยิ่งยาก */
+function lockCard(card,secret){
+  card.classList.add("lock");
+  const back=card.querySelector(".back");
+  let goal=0, n=0, last=0, loopId, done=false;
+  let num, bar;
+  card.onpointerdown=()=>{
+    if(done) return;
+    if(!goal){
+      goal=20; card.classList.add("flip");
+      back.textContent=""; el("div","กดรัวๆ เร็วๆ!",back); num=el("b","",back); bar=el("i","",el("u","",back));
+      last=performance.now();
+      loopId=setInterval(()=>{ const t=performance.now(); n=Math.max(0,n-DECAY*(t-last)/1000); last=t; draw(); },50);
+    }
+    n++; beep(400+n*25,.08,.05); draw();
+    if(n>=goal) open();
+  };
+  function draw(){ num.textContent=Math.min(goal,Math.ceil(n))+" / "+goal; bar.style.width=Math.min(100,n/goal*100)+"%"; }
+  function open(){
+    done=true; clearInterval(loopId); card.classList.remove("lock"); back.textContent=secret;
+    back.textContent="ผ่านด่านให้ครบก่อนน้า 🔒";
+    const love=el("div","",document.body); love.id="love";
+    gateTrust(love,()=>{ back.textContent=secret; card.onclick=()=>card.classList.toggle("flip"); });
+  }
+}
+
+function gateTrust(love,finish){
+  love.replaceChildren(); love.scrollTop=0;
+  el("h2","เปิดได้แล้ว! แต่เหลืออีก 1 ด่านน้า 😝",love);
+  el("p","รู้ใช่ไหมว่าเค้ารักเบ้บมากๆ อยู่แล้วนะ",love);
+  el("p","เค้าขอโทษที่ผ่านมาเคยทำอะไรไม่ดีไว้ เค้าปรับตัวแล้วนะ ขอบคุณที่ให้โอกาสเค้านะ เค้าจะไม่ทิ้งโอกาสนี้อีกแล้ว",love);
+  el("p","นิสัยแย่ๆ เค้าจะทิ้งให้มันอยู่แค่ภายในปีนี้ แล้วปีใหม่เค้าจะเป็นคนใหม่",love);
+  el("button","เชื่อใจแล้ว 🤍",love).onclick=()=>{ finish(); reveal(love); };
+}
+function reveal(love){
+  love.replaceChildren(); love.scrollTop=0;
+  el("h1","นั่นแหละ เป็นแฟนกันนะ 💖",love);
+  el("button","ปิด",love).onclick=()=>love.remove();
+  [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>beep(f,.8),i*140));
+  for(let i=0;i<10;i++) setTimeout(()=>burst(Math.random()*W,Math.random()*H*.8,90,.04),i*350);
+}
 
 /* 7 หน้าสุดท้าย */
 $("toEnd").onclick=()=>{ PHOTOS.forEach(p=>el("img","",$("stack")).src=p.img); $("letter").textContent=LETTER; go(7); };
